@@ -32,8 +32,8 @@ def main() -> None:
         if expected != set(hits):
             different.append((rule.title, len(expected), len(hits)))
     print(f"{len(compiled)} rules, {len(different)} disagree, {unchecked} not checked")
-    for row in different[:15]:
-        print("  %s: expected %d, search found %d" % row)
+    for title, expected, found_count in different[:15]:
+        print(f"  {title}: expected {expected}, search found {found_count}")
     sys.exit(1 if different else 0)
 
 

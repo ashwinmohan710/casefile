@@ -1,5 +1,6 @@
 """Fetch the recorded attack logs and the public rules at fixed commits."""
 
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -26,14 +27,14 @@ def git(*args: str, cwd: Path) -> None:
 def fetch() -> None:
     for name, (url, commit, folders) in SOURCES.items():
         target = DATA / name
-        if all((target / folder).exists() for folder in folders):
+        if (target / ".fetched").exists():
             continue
-        target.mkdir(parents=True, exist_ok=True)
+        shutil.rmtree(target, ignore_errors=True)  # a half-finished download
+        target.mkdir(parents=True)
         git("init", "-q", cwd=target)
-        git("sparse-checkout", "set", *folders, cwd=target)
-        git("fetch", "-q", "--depth", "1", "--filter=blob:none", url, commit, cwd=target)
         git("remote", "add", "origin", url, cwd=target)
-        git("config", "remote.origin.promisor", "true", cwd=target)
-        git("config", "remote.origin.partialclonefilter", "blob:none", cwd=target)
-        git("checkout", "-q", commit, cwd=target)
+        git("sparse-checkout", "set", *folders, cwd=target)
+        git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", commit, cwd=target)
+        git("checkout", "-q", "FETCH_HEAD", cwd=target)
+        (target / ".fetched").touch()
         print("fetched", name)

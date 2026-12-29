@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check . && ruff format --check .
+      - run: pytest -q
+      - name: Start OpenSearch
+        run: docker compose up -d --wait opensearch
+      - name: Index the recordings and run the public rules
+        run: python -m casefile.ingest
+      - name: Check every rule against the Python reference
+        run: python -m casefile.crosscheck
+      - name: Build and smoke test the container
+        run: |
+          docker compose up -d --build app
+          for i in $(seq 1 90); do curl -fs localhost:8097/api/cases >/dev/null && break; sleep 4; done
+          curl -fs localhost:8097/api/cases | head -c 300
+          docker compose logs app | tail -5
